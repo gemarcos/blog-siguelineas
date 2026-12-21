@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Robot</title>
+<style>
+  :root {
+    --bg: #ffffff; --ink: #111111; --muted: #8c8c8c; --hair: #e8e8e8;
+    --robot: #b4b4b4; --robot-dark: #8e8e8e; --robot-light: #d4d4d4;
+    --bad: #c4302b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000; --ink: #f0f0f0; --muted: #7a7a7a; --hair: #1f1f1f;
+      --robot: #5e5e5e; --robot-dark: #404040; --robot-light: #7c7c7c;
+      --bad: #ff5b53;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  button, a { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .bad { color: var(--bad); }
+
+  header { display: flex; align-items: baseline; gap: 16px; max-width: 1040px; margin: 0 auto;
+    padding: 22px max(22px, env(safe-area-inset-left)) 8px; }
+  header h1 { margin: 0; font-size: 17px; font-weight: 600; white-space: nowrap; }
+  header h1 button { font-weight: 600; }
+  header h1 button:disabled { color: inherit; }
+  header .link { color: var(--muted); font-size: 14px; }
+  header button { margin-left: auto; font-size: 14px; color: var(--muted); white-space: nowrap; }
+  header button:hover, .laps-head a:hover, .raw-toggle:hover { color: var(--ink); }
+
+  main { max-width: 1040px; margin: 0 auto; padding: 0 max(22px, env(safe-area-inset-left)) 40px;
+    display: grid; gap: 40px; }
+  @media (min-width: 860px) { main { grid-template-columns: 380px 1fr; gap: 72px; } }
+
+  .live { display: flex; flex-direction: column; align-items: center; }
+  #robot { width: 100%; max-width: 280px; display: block; margin-top: 8px; }
+  .state { margin-top: 6px; font-size: 14px; color: var(--muted); min-height: 20px; text-align: center; }
+  .timer { margin-top: 18px; font-size: 64px; font-weight: 300; line-height: 1; letter-spacing: -.02em; }
+  .timer.idle { color: var(--hair); }
+  .final { margin-top: 10px; font-size: 14px; color: var(--muted); min-height: 20px; text-align: center; }
+
+  .track { position: relative; align-self: stretch; height: 34px; margin-top: 18px; }
+  .track .bar { position: absolute; left: 0; right: 0; top: 10px; height: 1px; background: var(--hair); }
+  .track .fill { position: absolute; left: 0; top: 10px; height: 1px; background: var(--ink); width: 0; }
+  .track .tick { position: absolute; top: 18px; transform: translateX(-50%); font-size: 11px; color: var(--muted); }
+  .track .limit { position: absolute; top: 4px; height: 13px; width: 1px; background: var(--muted); }
+  .track .mk { position: absolute; top: 10px; transform: translate(-50%, -50%); }
+  .mk.ping { width: 1px; height: 7px; background: var(--ink); }
+  .mk.lost { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--ink); background: var(--bg); }
+  .mk.found { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+  .mk.end { width: 2px; height: 15px; background: var(--ink); }
+
+  .summary { margin-top: 10px; font-size: 14px; color: var(--muted); text-align: center; min-height: 20px; }
+  .raw-toggle { margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .raw { align-self: stretch; list-style: none; margin: 10px 0 0; padding: 0;
+    font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; max-height: 260px; overflow: auto; }
+  .raw li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; padding: 3px 0; }
+  .raw li span { color: var(--muted); text-align: right; }
+  .raw li code { word-break: break-all; }
+
+  .laps-head { display: flex; align-items: baseline; justify-content: space-between;
+    padding-bottom: 10px; border-bottom: 1px solid var(--hair); }
+  .laps-head h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  .laps-head a, .laps-head button { font-size: 14px; color: var(--muted); margin-left: 18px; }
+  .laps-head button:hover { color: var(--bad); }
+  .laps { list-style: none; margin: 0; padding: 0; }
+  .lap { display: grid; grid-template-columns: 36px 1fr auto; column-gap: 14px; align-items: baseline;
+    padding: 14px 0; border-bottom: 1px solid var(--hair); }
+  .lap .n { font-size: 14px; color: var(--muted); }
+  .lap .t { font-size: 26px; font-weight: 400; line-height: 1.1; }
+  .lap .t.none { font-size: 17px; color: var(--muted); }
+  .lap .when { font-size: 13px; color: var(--muted); text-align: right; }
+  .lap .detail { grid-column: 2 / 4; margin-top: 4px; font-size: 13.5px; color: var(--muted); }
+  .lap.best .n { color: var(--ink); font-weight: 600; }
+  .empty { color: var(--muted); font-size: 14px; padding: 24px 0; margin: 0; }
+
+  .sheet { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: var(--bg); padding: 24px; }
+  .sheet[hidden] { display: none; }
+  .sheet > div { text-align: center; max-width: 300px; }
+  .sheet img { width: 240px; max-width: 100%; display: block; margin: 0 auto 18px; }
+  .sheet p { margin: 0 0 4px; }
+  .sheet button { margin-top: 22px; font-size: 14px; color: var(--muted); }
+  .team-form { display: flex; flex-direction: column; align-items: center; }
+  .team-form label { font-size: 17px; font-weight: 600; margin-bottom: 18px; }
+  .team-form input { width: 140px; font: 300 44px/1.1 inherit; font-family: inherit; text-align: center; color: var(--ink);
+    background: none; border: 0; border-bottom: 1px solid var(--ink); padding: 4px 0; outline: none; }
+  .team-form .hint { margin-top: 14px; font-size: 13px; color: var(--muted); max-width: 260px; text-align: center; }
+  .team-form .go { margin-top: 26px; font-size: 16px; color: var(--ink); font-weight: 600; }
+  .team-form .error { margin-top: 10px; font-size: 13px; color: var(--bad); min-height: 18px; }
+  @media (max-width: 520px) { .timer { font-size: 56px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><button id="title" title="Cambiar de equipo">Robot</button></h1>
+  <span class="link" id="link">conectando…</span>
+  <button id="qrBtn">Abrir en el móvil</button>
+</header>
+
+<main>
+  <section class="live">
+    <svg id="robot" viewBox="0 0 200 250" role="img" aria-label="Robot visto desde arriba">
+      <g id="lineGroup"><rect id="lineBand" x="92" y="0" width="16" height="250" fill="var(--ink)"/></g>
+      <path id="cone" d="M100 58 L100 58 Z" fill="var(--ink)" opacity=".06"/>
+      <rect id="wall" x="64" y="0" width="72" height="3" fill="var(--ink)" opacity="0"/>
+      <text id="cmText" x="144" y="30" font-size="12" fill="var(--ink)"></text>
+
+      <g id="body">
+        <g id="wheelsL">
+          <rect class="wheel" x="30" y="88" width="18" height="46" rx="4"/>
+          <rect class="wheel" x="30" y="178" width="18" height="46" rx="4"/>
+          <line class="tread" x1="39" y1="90" x2="39" y2="132"/>
+          <line class="tread" x1="39" y1="180" x2="39" y2="222"/>
+        </g>
+        <g id="wheelsR">
+          <rect class="wheel" x="152" y="88" width="18" height="46" rx="4"/>
+          <rect class="wheel" x="152" y="178" width="18" height="46" rx="4"/>
+          <line class="tread" x1="161" y1="90" x2="161" y2="132"/>
+          <line class="tread" x1="161" y1="180" x2="161" y2="222"/>
+        </g>
+        <rect x="50" y="72" width="100" height="166" rx="8" fill="var(--robot)"/>
+        <rect x="70" y="76" width="60" height="16" rx="3" fill="var(--robot-dark)"/>
+        <g id="irs"><circle cx="82" cy="84" r="4.5"/><circle cx="100" cy="84" r="4.5"/><circle cx="118" cy="84" r="4.5"/></g>
+        <rect x="70" y="52" width="60" height="14" rx="3" fill="var(--robot-dark)"/>
+        <circle cx="86" cy="59" r="7" fill="var(--robot-light)"/>
+        <circle cx="114" cy="59" r="7" fill="var(--robot-light)"/>
+        <rect x="94" y="65" width="12" height="8" fill="var(--robot-dark)"/>
+        <circle id="led" cx="100" cy="150" r="5" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+        <text id="pwmL" x="39" y="161" font-size="11" fill="var(--muted)" text-anchor="middle"></text>
+        <text id="pwmR" x="161" y="161" font-size="11" fill="var(--muted)" text-anchor="middle"></text>
+      </g>
+    </svg>
+    <div class="state" id="state"></div>
+    <div class="timer num idle" id="timer">0,00</div>
+    <div class="final num" id="final"></div>
+    <div class="track num" id="track"><div class="bar"></div><div class="fill" id="fill"></div></div>
+    <div class="summary num" id="checks"></div>
+    <button class="raw-toggle" id="rawBtn" hidden>Ver mensajes</button>
+    <ol class="raw" id="raw" hidden></ol>
+  </section>
+
+  <section>
+    <div class="laps-head"><h2>Vueltas</h2><span class="pc-only"><button id="clearBtn">Borrar</button><a href="/vueltas.csv" download>Descargar CSV</a></span></div>
+    <ol class="laps" id="laps"></ol>
+    <p class="empty" id="lapsEmpty">Todavía no hay vueltas.</p>
+  </section>
+</main>
+
+<div class="sheet" id="qr" hidden>
+  <div>
+    <img src="/qr.svg" alt="Código QR">
+    <p>Escanéalo con la cámara del móvil.</p>
+    <p class="muted">Funciona con datos. Deja este panel abierto.</p>
+    <button id="qrClose">Cerrar</button>
+  </div>
+</div>
+
+<div class="sheet" id="teamSheet" hidden>
+  <form class="team-form" id="teamForm">
+    <label for="teamInput">Número de equipo</label>
+    <input id="teamInput" inputmode="numeric" autocomplete="off" maxlength="20" required>
+    <p class="hint">El mismo que usáis en el topic /SETR/2026/<i>equipo</i>/</p>
+    <p class="error" id="teamError"></p>
+    <button class="go" type="submit">Usar este equipo</button>
+    <button type="button" id="teamCancel">Cancelar</button>
+  </form>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const S = { offset: 0, broker: false, telem: null, lap: null, history: [], team: "", demo: false };
+const STATES = { W: "Esperando la salida", F: "Siguiendo la línea", S: "Buscando la línea", B: "Frenando", E: "Parado" };
+const LIMIT = 20000, PING = 4000;
+
+const fmt = (ms, d = 2) => (ms / 1000).toFixed(d).replace(".", ",");
+const serverNow = () => Date.now() + S.offset;
+const fresh = () => S.telem && serverNow() - S.telem.at < 2500;
+const attr = (el, values) => { for (const k in values) el.setAttribute(k, values[k]); };
+
+// ---------- conexion con panel.py ----------
+// Con "#clave" en el enlace la pagina esta fuera del ordenador (movil con datos)
+// y recibe lo mismo a traves de un servidor MQTT publico.
+const REMOTE = /^#[0-9a-f]{24}$/.test(location.hash) ? location.hash.slice(1) : "";
+
+function connect() {
+  if (REMOTE) return connectRemote();
+  const es = new EventSource("/events");
+  es.onmessage = (ev) => handle(JSON.parse(ev.data));
+  es.onerror = () => { S.broker = null; renderLink(); };
+}
+
+function connectRemote() {
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const str = (t) => { const b = enc.encode(t); return [b.length >> 8, b.length & 255, ...b]; };
+  const packet = (kind, body) => {
+    const len = []; let n = body.length;
+    do { let b = n % 128; n = Math.floor(n / 128); len.push(n ? b | 128 : b); } while (n);
+    return new Uint8Array([kind, ...len, ...body]);
+  };
+  const ws = new WebSocket("wss://broker.hivemq.com:8884/mqtt", ["mqtt"]);
+  ws.binaryType = "arraybuffer";
+  let buf = new Uint8Array(0), ping;
+  ws.onopen = () => {
+    ws.send(packet(0x10, [...str("MQTT"), 4, 2, 0, 60, ...str("movil-" + Math.random().toString(16).slice(2, 10))]));
+    ws.send(packet(0x82, [0, 1, ...str("setr-panel-movil/" + REMOTE + "/#"), 0]));
+    ping = setInterval(() => ws.send(new Uint8Array([0xc0, 0])), 30000);
+  };
+  ws.onmessage = (ev) => {
+    const more = new Uint8Array(ev.data), all = new Uint8Array(buf.length + more.length);
+    all.set(buf); all.set(more, buf.length); buf = all;
+    for (;;) {                                   // separar paquetes MQTT completos
+      let len = 0, mult = 1, i = 1;
+      for (; i < buf.length; i++) { len += (buf[i] & 127) * mult; mult *= 128; if (!(buf[i] & 128)) break; }
+      if (i >= buf.length || buf.length < i + 1 + len) break;
+      const kind = buf[0], body = buf.subarray(i + 1, i + 1 + len);
+      buf = buf.slice(i + 1 + len);
+      if (kind >> 4 !== 3) continue;             // solo PUBLISH
+      const tlen = (body[0] << 8) | body[1];
+      try { S.lastRemote = Date.now(); handle(JSON.parse(dec.decode(body.subarray(2 + tlen)))); } catch (e) {}
+    }
+  };
+  ws.onclose = () => { clearInterval(ping); S.broker = null; renderLink(); setTimeout(connectRemote, 3000); };
+}
+
+function handle(d) {
+    S.offset = d.now - Date.now();
+    if (d.type === "snapshot") {
+      Object.assign(S, { broker: d.broker, telem: d.telem, lap: d.lap, history: d.history, team: d.team, demo: d.demo });
+      const name = d.team ? "Robot " + d.team + (d.demo ? " (demo)" : "") : "Robot";
+      $("title").textContent = name;
+      document.title = name;
+      if (!d.team && !REMOTE) openTeam(false);
+      renderLap(); renderHistory();
+    } else if (d.type === "broker") S.broker = d.ok;
+    else if (d.type === "telem") S.telem = d.telem;
+    else if (d.type === "lap") { S.lap = d.lap; renderLap(); }
+    else if (d.type === "history") { S.history = d.history; renderHistory(); }
+    renderLink();
+}
+
+function renderLink() {
+  const el = $("link");
+  let text = "esperando al robot", bad = false;
+  if (S.broker === null) { text = REMOTE ? "sin conexión" : "panel cerrado"; bad = true; }
+  else if (REMOTE && !(Date.now() - S.lastRemote < 8000)) { text = "el ordenador no envía datos"; bad = true; }
+  else if (!S.team) text = "elige tu equipo";
+  else if (!S.broker) { text = "sin conexión con el servidor"; bad = true; }
+  else if (fresh()) text = "conectado";
+  el.textContent = text;
+  el.classList.toggle("bad", bad);
+}
+
+// ---------- robot ----------
+const treadOffset = [0, 0];
+let lastFrame = performance.now();
+
+function renderRobot(dt) {
+  const t = S.telem, live = fresh();
+  // sin datos del robot: chasis solido, sensores apagados
+  const ir = live ? t.ir : [0, 0, 0];
+  const seesLine = live && ir.some((v) => v > 30);
+
+  // infrarrojos: se rellenan segun lo que ven
+  [...$("irs").children].forEach((c, i) =>
+    attr(c, { fill: "var(--ink)", "fill-opacity": live ? 0.12 + 0.88 * ir[i] / 100 : 0.12 }));
+
+  // la linea, donde la ven los sensores
+  const sum = ir[0] + ir[1] + ir[2];
+  const err = seesLine && sum ? (ir[2] - ir[0]) / sum : 0;
+  $("lineBand").setAttribute("x", 92 + err * 26);
+  $("lineGroup").setAttribute("opacity", seesLine || !live ? 1 : 0.15);
+
+  // LED: lleno si ve la linea
+  $("led").setAttribute("fill", seesLine ? "var(--ink)" : "none");
+
+  // ultrasonido
+  const cm = live ? t.cm : 255, far = cm >= 255;
+  const len = far ? 54 : Math.max(4, Math.min(cm, 50) / 50 * 54);
+  const tip = 52 - len, spread = 6 + len * 0.5;
+  attr($("cone"), { d: `M90 52 L${100 - spread} ${tip} L${100 + spread} ${tip} L110 52 Z`, opacity: live && !far ? 0.08 : 0.03 });
+  attr($("wall"), { y: tip - 3, opacity: live && !far ? 1 : 0 });
+  $("cmText").textContent = live && !far ? cm + " cm" : "";
+  $("cmText").setAttribute("y", Math.max(12, tip + 4));
+
+  // ruedas: la banda avanza con la potencia de cada lado
+  const m = live ? t.m : [0, 0];
+  [["wheelsL", "pwmL", 0], ["wheelsR", "pwmR", 1]].forEach(([g, label, i]) => {
+    const p = m[i];
+    treadOffset[i] += (p / 255) * dt * 0.09;
+    $(g).querySelectorAll(".wheel").forEach((w) => w.setAttribute("fill", "var(--robot-dark)"));
+    $(g).querySelectorAll(".tread").forEach((l) => attr(l, {
+      stroke: "var(--robot-light)", "stroke-width": 12, "stroke-dasharray": "1.6 4.4", "stroke-dashoffset": treadOffset[i],
+    }));
+    $(label).textContent = live && p !== 0 ? p : "";
+  });
+
+  const running = S.lap && S.lap.status === "running";
+  let state = live ? (STATES[t.st] || "") : running ? "Vuelta en curso" : "";
+  if (live && t.st === "W" && !seesLine) state += " · ponlo sobre la línea";
+  $("state").textContent = state;
+}
+
+// ---------- vuelta actual ----------
+function lapElapsed(lap) {
+  if (!lap) return 0;
+  if (lap.status === "running") return serverNow() - lap.started;
+  return lap.time_ms != null ? lap.time_ms : 0;
+}
+
+function renderTimer() {
+  const lap = S.lap, ms = lapElapsed(lap);
+  $("timer").classList.toggle("idle", !lap);
+  $("timer").textContent = fmt(ms);
+  const scale = Math.max(LIMIT + 1000, ms + 1000);
+  $("fill").style.width = Math.min(100, (ms / scale) * 100) + "%";
+}
+
+function renderLap() {
+  const lap = S.lap, track = $("track");
+  track.querySelectorAll(".mk,.tick,.limit").forEach((e) => e.remove());
+  const ms = lapElapsed(lap), scale = Math.max(LIMIT + 1000, ms + 1000);
+  const at = (t) => (Math.min(t, scale) / scale) * 100 + "%";
+  const add = (cls, left, title, text) => {
+    const e = document.createElement("div");
+    e.className = cls; e.style.left = left;
+    if (title) e.title = title;
+    if (text != null) e.textContent = text;
+    track.appendChild(e);
+  };
+  for (let s = 0; s <= scale; s += PING) add("tick", at(s), null, s / 1000);
+  add("limit", at(LIMIT), "Límite de 20 s");
+
+  $("rawBtn").hidden = !lap;
+  if (!lap) { $("final").textContent = ""; $("checks").innerHTML = ""; $("raw").hidden = true; return; }
+
+  lap.pings.forEach((p) => add("mk ping", at(p), "PING " + fmt(p) + " s"));
+  lap.messages.forEach(([t, msg]) => {
+    const a = msg && msg.action;
+    if (a === "LINE_LOST") add("mk lost", at(t), "Línea perdida, " + fmt(t) + " s");
+    if (a === "LINE_FOUND") add("mk found", at(t), "Línea encontrada, " + fmt(t) + " s");
+  });
+  if (lap.time_ms != null && lap.status === "done") add("mk end", at(lap.time_ms), "Fin, " + fmt(lap.time_ms) + " s");
+
+  $("checks").innerHTML = lapDetail(lap);
+
+  let final = "";
+  if (lap.status === "out") final = "Fuera: no encontró la línea en 5 s";
+  else if (lap.status === "incomplete") final = "Vuelta sin terminar";
+  else if (lap.final_ms != null && lap.final_ms !== lap.time_ms) final = "Tiempo final " + fmt(lap.final_ms) + " s";
+  $("final").textContent = final;
+
+  const raw = $("raw");
+  raw.innerHTML = "";
+  lap.messages.forEach(([t, msg, problem]) => {
+    const li = document.createElement("li");
+    li.innerHTML = "<span></span><code></code>";
+    li.firstChild.textContent = fmt(t, 1);
+    li.lastChild.textContent = (typeof msg === "string" ? msg : JSON.stringify(msg)) + (problem ? " — " + problem : "");
+    if (problem) li.lastChild.className = "bad";
+    raw.appendChild(li);
+  });
+}
+
+// Resumen en una linea. Solo lo que falla va en rojo.
+function lapDetail(lap) {
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const bad = (text, title) => `<span class="bad" title="${esc(title || "")}">${esc(text)}</span>`;
+  const parts = [];
+  if (lap.obstacle != null) {
+    const ok = lap.obstacle >= 5 && lap.obstacle <= 8;
+    parts.push(ok ? `paró a ${lap.obstacle} cm` : bad(`paró a ${lap.obstacle} cm (+${lap.penalty_pct} %)`, "Debe parar entre 5 y 8 cm"));
+  }
+  if (lap.visible != null) parts.push(`línea vista ${Math.round(lap.visible)} %`);
+  if (lap.recovered) parts.push("recuperó la línea (−2 %)");
+  else if (lap.lost) parts.push(bad("perdió la línea"));
+  if (lap.time_ms != null && lap.time_ms > LIMIT) parts.push(bad("más de 20 s"));
+  if (lap.status !== "running" && !lap.ping_ok) parts.push(bad("PING irregular", "Deben llegar cada 4 s desde 0"));
+  if (lap.problems && lap.problems.length) parts.push(bad("mensaje MQTT incorrecto", lap.problems.join("\n")));
+  else if (lap.status !== "running" && !lap.msgs_ok) parts.push(bad("mensaje MQTT incorrecto"));
+  return parts.join(" · ");
+}
+
+// ---------- historial ----------
+function renderHistory() {
+  const list = $("laps");
+  list.innerHTML = "";
+  const laps = S.history.slice().reverse();
+  $("lapsEmpty").hidden = laps.length > 0;
+  const done = S.history.filter((l) => l.status === "done" && l.final_ms != null && l.time_ms <= LIMIT);
+  const best = done.length ? done.reduce((a, b) => (b.final_ms < a.final_ms ? b : a)) : null;
+  laps.forEach((lap) => {
+    const li = document.createElement("li");
+    li.className = "lap" + (lap === best ? " best" : "");
+    if (lap === best) li.title = "Mejor vuelta";
+    const n = document.createElement("div");
+    n.className = "n num"; n.textContent = lap.number;
+    const t = document.createElement("div");
+    if (lap.status === "done" && lap.time_ms != null) { t.className = "t num"; t.textContent = fmt(lap.final_ms ?? lap.time_ms) + " s"; }
+    else { t.className = "t none"; t.textContent = lap.status === "out" ? "Se salió" : "Sin terminar"; }
+    const when = document.createElement("div");
+    when.className = "when num";
+    when.textContent = new Date(lap.started).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    const detail = document.createElement("div");
+    detail.className = "detail num";
+    let html = lapDetail(lap);
+    if (lap.cfg) html += (html ? " · " : "") + `velocidad ${lap.cfg[0]}/${lap.cfg[1]}, KP ${String(lap.cfg[2]).replace(".", ",")}, KD ${String(lap.cfg[3]).replace(".", ",")}`;
+    detail.innerHTML = html;
+    li.append(n, t, when, detail);
+    list.appendChild(li);
+  });
+}
+
+// ---------- bucle de dibujo ----------
+function frame(now) {
+  const dt = Math.min(100, now - lastFrame);
+  lastFrame = now;
+  renderRobot(dt);
+  renderTimer();
+  if (S.lap && S.lap.status === "running" && Math.floor(now / 500) !== Math.floor((now - dt) / 500)) renderLap();
+  if (Math.floor(now / 1000) !== Math.floor((now - dt) / 1000)) renderLink();
+  requestAnimationFrame(frame);
+}
+
+$("qrBtn").onclick = () => { $("qr").hidden = false; };
+$("qrClose").onclick = () => { $("qr").hidden = true; };
+$("rawBtn").onclick = () => {
+  $("raw").hidden = !$("raw").hidden;
+  $("rawBtn").textContent = $("raw").hidden ? "Ver mensajes" : "Ocultar mensajes";
+};
+
+// ---------- elegir equipo ----------
+function openTeam(cancelable) {
+  $("teamInput").value = S.team || "";
+  $("teamError").textContent = "";
+  $("teamCancel").hidden = !cancelable;
+  $("teamSheet").hidden = false;
+  setTimeout(() => $("teamInput").focus(), 50);
+}
+$("title").onclick = () => openTeam(true);
+$("teamCancel").onclick = () => { $("teamSheet").hidden = true; };
+$("teamForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const value = $("teamInput").value.trim();
+  if (!/^[A-Za-z0-9_-]{1,20}$/.test(value)) { $("teamError").textContent = "Solo números o letras, sin espacios."; return; }
+  const r = await fetch("/equipo", { method: "POST", body: JSON.stringify({ team: value }) }).catch(() => null);
+  if (!r || !r.ok) { $("teamError").textContent = "No se pudo guardar. ¿Sigue abierto panel.py?"; return; }
+  $("teamSheet").hidden = true;
+};
+
+if (REMOTE) {                                   // en el movil: solo mirar
+  $("qrBtn").hidden = true;
+  document.querySelector(".pc-only").hidden = true;
+  $("title").disabled = true;
+}
+$("clearBtn").onclick = async () => {
+  if (!S.history.length || !confirm("¿Borrar todas las vueltas guardadas?")) return;
+  await fetch("/borrar", { method: "POST" }).catch(() => null);
+};
+
+connect();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
