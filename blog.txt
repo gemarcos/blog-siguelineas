@@ -1,2 +1,1 @@
-URL del blog: PENDIENTE
-URL del post: PENDIENTE
+URL del blog: https://github.com/gemarcos/blog-siguelineas/blob/main/memoria_Practica4.pdf
